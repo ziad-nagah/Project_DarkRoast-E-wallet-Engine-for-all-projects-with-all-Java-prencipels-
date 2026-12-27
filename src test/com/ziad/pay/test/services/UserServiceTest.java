@@ -17,20 +17,25 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.ziad.pay.DAOs.request.UserRequestDAO;
-import com.ziad.pay.executer.DatabaseRun;
 import com.ziad.pay.mappers.impl.UserMapperImpl;
-import com.ziad.pay.services.UserService;
+import com.ziad.pay.repository.DatabaseRun;
+import com.ziad.pay.repository.UserRepo;
+import com.ziad.pay.repository.impl.UserRepoImpl;
+import com.ziad.pay.services.impl.UserServiceImpl;
 
 public class UserServiceTest {
 
     private static final String TEST_DB_FILE = "test_userservice.db";
     private static final String TEST_DB_URL = "jdbc:sqlite:" + TEST_DB_FILE;
 
+    private UserRepo userRepo;
+
     @BeforeEach
     void setUp() {
         new File(TEST_DB_FILE).delete();
         DatabaseRun.setDB_URL(TEST_DB_URL);
         DatabaseRun.createTables();
+        userRepo = new UserRepoImpl();
     }
 
     @AfterEach
@@ -39,13 +44,13 @@ public class UserServiceTest {
         new File(TEST_DB_FILE).delete();
     }
 
-    private UserService createService(UserRequestDAO userRequest) throws Exception {
-        UserService service = new UserService();
-        Field userField = UserService.class.getDeclaredField("user");
+    private UserServiceImpl createService(UserRequestDAO userRequest) throws Exception {
+        UserServiceImpl service = new UserServiceImpl();
+        Field userField = UserServiceImpl.class.getDeclaredField("user");
         userField.setAccessible(true);
         userField.set(service, userRequest);
 
-        Field mapperField = UserService.class.getDeclaredField("userMapper");
+        Field mapperField = UserServiceImpl.class.getDeclaredField("userMapper");
         mapperField.setAccessible(true);
         mapperField.set(service, new UserMapperImpl());
         return service;
@@ -54,46 +59,46 @@ public class UserServiceTest {
     @Test
     @DisplayName("signUp: throws IllegalArgumentException for blank name, blank phone, or short password")
     void signUp_invalidInputs_throwsIllegalArgumentException() throws Exception {
-        UserService emptyName = createService(new UserRequestDAO("   ", "01012345678", "secret123"));
+        UserServiceImpl emptyName = createService(new UserRequestDAO("   ", "01012345678", "secret123"));
         assertThrows(IllegalArgumentException.class, emptyName::signUp);
 
-        UserService emptyPhone = createService(new UserRequestDAO("Ziad", "", "secret123"));
+        UserServiceImpl emptyPhone = createService(new UserRequestDAO("Ziad", "", "secret123"));
         assertThrows(IllegalArgumentException.class, emptyPhone::signUp);
 
-        UserService shortPass = createService(new UserRequestDAO("Ziad", "01012345678", "12345"));
+        UserServiceImpl shortPass = createService(new UserRequestDAO("Ziad", "01012345678", "12345"));
         assertThrows(IllegalArgumentException.class, shortPass::signUp);
     }
 
     @Test
     @DisplayName("signUp: throws IllegalStateException when username already exists in SQLite")
     void signUp_duplicateUsername_throwsIllegalStateException() throws Exception {
-        DatabaseRun.insertUser(new UserRequestDAO("Ziad", "01012345678", "secret123"));
+        userRepo.insertUser(new UserRequestDAO("Ziad", "01012345678", "secret123"));
 
-        UserService dupName = createService(new UserRequestDAO("Ziad", "01099999999", "secret123"));
+        UserServiceImpl dupName = createService(new UserRequestDAO("Ziad", "01099999999", "secret123"));
         assertThrows(IllegalStateException.class, dupName::signUp);
     }
 
     @Test
     @DisplayName("login: returns true for matching DB credentials and false for wrong password or blank fields")
     void login_validAndInvalidCredentials() throws Exception {
-        DatabaseRun.insertUser(new UserRequestDAO("Alice", "01022223333", "pass1234"));
+        userRepo.insertUser(new UserRequestDAO("Alice", "01022223333", "pass1234"));
 
-        UserService validLogin = createService(new UserRequestDAO("Alice", "01022223333", "pass1234"));
+        UserServiceImpl validLogin = createService(new UserRequestDAO("Alice", "01022223333", "pass1234"));
         assertTrue(validLogin.login());
 
-        UserService wrongPass = createService(new UserRequestDAO("Alice", "01022223333", "wrongpass"));
+        UserServiceImpl wrongPass = createService(new UserRequestDAO("Alice", "01022223333", "wrongpass"));
         assertFalse(wrongPass.login());
 
-        UserService blankName = createService(new UserRequestDAO("", "01022223333", "pass1234"));
+        UserServiceImpl blankName = createService(new UserRequestDAO("", "01022223333", "pass1234"));
         assertFalse(blankName.login());
     }
 
     @Test
     @DisplayName("updateAccount: updates user_name, phone, and passwd in SQLite and returns false for blank inputs")
     void updateAccount_validAndInvalidCases() throws Exception {
-        DatabaseRun.insertUser(new UserRequestDAO("Bob", "01033334444", "pass1234"));
+        userRepo.insertUser(new UserRequestDAO("Bob", "01033334444", "pass1234"));
 
-        UserService service = createService(new UserRequestDAO("Bob", "01033334444", "pass1234"));
+        UserServiceImpl service = createService(new UserRequestDAO("Bob", "01033334444", "pass1234"));
         assertFalse(service.updateAccount("", "01055556666", "newpass123"));
         assertFalse(service.updateAccount("BobNew", null, "newpass123"));
         assertTrue(service.updateAccount("BobNew", "01055556666", "newpass123"));
@@ -111,9 +116,9 @@ public class UserServiceTest {
     @Test
     @DisplayName("deleteAccount: deletes existing user from SQLite")
     void deleteAccount_existingUser_removesFromDatabase() throws Exception {
-        DatabaseRun.insertUser(new UserRequestDAO("ToDelete", "01044445555", "pass1234"));
+        userRepo.insertUser(new UserRequestDAO("ToDelete", "01044445555", "pass1234"));
 
-        UserService service = createService(new UserRequestDAO("ToDelete", "01044445555", "pass1234"));
+        UserServiceImpl service = createService(new UserRequestDAO("ToDelete", "01044445555", "pass1234"));
         assertTrue(service.deleteAccount());
 
         try (Connection conn = DatabaseRun.getConnection();

@@ -23,9 +23,11 @@ import com.ziad.pay.DAOs.NotificationDAO;
 import com.ziad.pay.DAOs.NotificationTypeTitleMsgDAO;
 import com.ziad.pay.DAOs.UserDAO;
 import com.ziad.pay.DAOs.request.UserRequestDAO;
-import com.ziad.pay.executer.DatabaseRun;
 import com.ziad.pay.mappers.impl.NotificationMapperImpl;
-import com.ziad.pay.services.NotificationServices;
+import com.ziad.pay.repository.DatabaseRun;
+import com.ziad.pay.repository.UserRepo;
+import com.ziad.pay.repository.impl.UserRepoImpl;
+import com.ziad.pay.services.impl.NotificationServicesImpl;
 
 class NotificationServicesTest {
 
@@ -33,7 +35,8 @@ class NotificationServicesTest {
     private static final String TEST_DB_URL = "jdbc:sqlite:" + TEST_DB_FILE;
 
     private UserDAO userDao;
-    private NotificationServices notificationServices;
+    private NotificationServicesImpl notificationServices;
+    private UserRepo userRepo;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -41,11 +44,12 @@ class NotificationServicesTest {
         DatabaseRun.setDB_URL(TEST_DB_URL);
         DatabaseRun.createTables();
 
-        DatabaseRun.insertUser(new UserRequestDAO("NotifiedUser", "01012345678", "pass123"));
+        userRepo = new UserRepoImpl();
+        userRepo.insertUser(new UserRequestDAO("NotifiedUser", "01012345678", "pass123"));
         userDao = new UserDAO(1, "NotifiedUser", "01012345678", "pass123");
-        notificationServices = new NotificationServices(userDao);
+        notificationServices = new NotificationServicesImpl(userDao);
 
-        Field mapperField = NotificationServices.class.getDeclaredField("notificationMapper");
+        Field mapperField = NotificationServicesImpl.class.getDeclaredField("notificationMapper");
         mapperField.setAccessible(true);
         mapperField.set(notificationServices, new NotificationMapperImpl());
     }
