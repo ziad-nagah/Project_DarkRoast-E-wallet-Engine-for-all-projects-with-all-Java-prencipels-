@@ -1,101 +1,16 @@
 package com.ziad.pay.services;
 
-import com.ziad.pay.DAOs.NotificationDAO;
-import com.ziad.pay.DAOs.NotificationTypeTitleMsgDAO;
-import com.ziad.pay.DAOs.UserDAO;
-import com.ziad.pay.DAOs.request.NotificationRequestDAO;
-import com.ziad.pay.executer.DatabaseRun;
-import com.ziad.pay.mappers.NotificationMapper;
-
-import java.util.ArrayList;
 import java.util.List;
 
-public class NotificationServices {
-    private  List<NotificationDAO> notifications ;
-	private UserDAO user;
-	private NotificationMapper notificationMapper;
-    public NotificationServices(UserDAO user ) {
-    	this.user = user;
-	}
+import com.ziad.pay.DAOs.NotificationDAO;
+import com.ziad.pay.DAOs.NotificationTypeTitleMsgDAO;
 
-	// 1. إنشاء وتخزين نوتيفيكيشن جديدة
-    public boolean createNotification(NotificationTypeTitleMsgDAO notification) {
-        if (notification.getTitle() == null || notification.getTitle().isBlank()) {
-            throw new IllegalArgumentException("Notification title cannot be empty.");
-        }
-        if (notification.getMsg() == null || notification.getMsg().isBlank()) {
-            throw new IllegalArgumentException("Notification message cannot be empty.");
-        }
+public interface NotificationServices {
+    boolean createNotification(NotificationTypeTitleMsgDAO notification);
 
-        NotificationRequestDAO notifi = new NotificationRequestDAO();
-        notifi.setType(notification.getType().trim());
-        notifi.setTitle(notification.getTitle().trim());
-        notifi.setMsg(notification.getMsg().trim());
-        notifi.setUser(user.getId());
-        notifi.setSeen(false);
-        DatabaseRun.insertNotification(notifi);
-        return true;
-    }
+    List<String> getSummaryAlerts(int page);
 
-    // 2. عرض الرسائل (العنوان + وصف ملخص + Alert)
-    public List<String> getSummaryAlerts( int page) {
-        final int pageSize = 5;
-        if (page < 1) {
-            throw new IllegalArgumentException("Page number must be 1 or greater.");
-        }
+    String getDetails(NotificationDAO notification);
 
-        List<String> summaries = new ArrayList<>();
-        notifications = DatabaseRun.notificatonfindBy(1, user.getId());
-        if (notifications == null || notifications.isEmpty()) {
-            return summaries;
-        }
-
-        int startIndex = (page - 1) * pageSize;
-        if (startIndex >= notifications.size()) {
-            return summaries; 
-        }
-
-        int endIndex = Math.min(startIndex + pageSize, notifications.size());
-
-        for (int i = startIndex; i < endIndex; i++) {
-            NotificationDAO n = notifications.get(i);
-            String alert = n.isSeen() ? "[SEEN]" : "[ALERT - NEW]";
-            String shortDesc = summarize(n.getMsg(), 45);
-            summaries.add(
-                alert + " #" + n.getId() + " | " + n.getTitle() + " - " + shortDesc
-            );
-        }
-
-        return summaries;
-    }
-    // 3. عرض تفاصيل رسالة واحدة بدقة
-    public String getDetails(NotificationDAO notification) {
-         notification =notificationMapper.notificationToNotificationRisponseDAO( DatabaseRun.getNotificationById(notification.getId()));
-        if (notification == null) {
-            throw new IllegalArgumentException("Notification not found with " );
-        }
-        markAsSeen(notification.getId()) ;
-        return "ID: " + notification.getId() + "\n"
-             + "Title: " + notification.getTitle() + "\n"
-             + "Message: " + notification.getMsg() + "\n";         
-    }
-    // 4. عمل Seen لرسالة واحدة فقط عند فتحها
-    public boolean markAsSeen(int notificationId) {
-        NotificationDAO n = notificationMapper.notificationToNotificationRisponseDAO(DatabaseRun.getNotificationById(notificationId));
-        if (n == null) {
-            throw new IllegalArgumentException("Notification not found with id: " + notificationId);
-        }
-        if (!n.isSeen()) {
-            n.setSeen(true);
-            DatabaseRun.notificationUpdateBy(notificationId, 2, n.isSeen());
-            return true;
-        }
-        return false;
-    }
-    private String summarize(String text, int maxLength) {
-        if (text == null || text.length() <= maxLength) {
-            return text;
-        }
-        return text.substring(0, maxLength).trim() + "...";
-    }
+    boolean markAsSeen(int notificationId);
 }
