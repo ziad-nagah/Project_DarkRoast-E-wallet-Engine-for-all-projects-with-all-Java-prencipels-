@@ -7,6 +7,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 import com.ziad.pay.DAOs.request.TransactionRequestDAO;
+import com.ziad.pay.enums.TransactionStatus;
+import com.ziad.pay.enums.TransactionType;
 import com.ziad.pay.model.Transaction;
 import com.ziad.pay.repository.DatabaseRun;
 import com.ziad.pay.repository.TransactonRepo;
@@ -19,10 +21,10 @@ public class TransactionRepoImpl implements TransactonRepo {
 		   try(Connection conn = DatabaseRun.getConnection();
 		             PreparedStatement pstmt = conn.prepareStatement(sql)){
 	  		        pstmt.setDouble(1, transactionDAO.getAmount());
-		            pstmt.setString(2, transactionDAO.getType());
+		            pstmt.setString(2, transactionDAO.getType().name());
 		            pstmt.setInt(3, transactionDAO.getSender());
 		            pstmt.setInt(4, transactionDAO.getReciver());
-		            pstmt.setString(5, "COMPLETED");
+		            pstmt.setString(5, transactionDAO.getStatus().name());
 		            pstmt.executeUpdate();
 		            
 		            System.out.println("transaction added: ");
@@ -35,7 +37,7 @@ public class TransactionRepoImpl implements TransactonRepo {
 
 	@Override
 	public void getAllTransactions() {
-  	    String sql = "SELECT id, amount, type, sender, reciver FROM transactions";
+  	    String sql = "SELECT id, amount, type, sender, reciver,status FROM transactions";
 
 	    try (Connection conn = DatabaseRun.getConnection();
 	         Statement stmt = conn.createStatement();
@@ -43,12 +45,14 @@ public class TransactionRepoImpl implements TransactonRepo {
 
 
 	        while (rs.next()) {
+	            String statusStr = rs.getString("status");
 	            Transaction tx = new Transaction(
 	                rs.getInt("id"),
 	                rs.getDouble("amount"),
-	                rs.getString("type"),
+	                TransactionType.valueOf(rs.getString("type").toUpperCase()),
 	                rs.getInt("sender"),
-	                rs.getInt("reciver")
+	                rs.getInt("reciver"),
+	                statusStr != null ? TransactionStatus.valueOf(statusStr.toUpperCase()) : null
 	            );
 	            System.out.println(tx.toString());
 	        }
@@ -60,7 +64,7 @@ public class TransactionRepoImpl implements TransactonRepo {
 
 	@Override
 	public Transaction getTransactionById(int id) {
-        String sql = "SELECT id, amount, type, sender, reciver FROM transactions WHERE id = ?";
+        String sql = "SELECT id, amount, type, sender, reciver, status FROM transactions WHERE id = ?";
 
         try (Connection conn = DatabaseRun.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -69,12 +73,14 @@ public class TransactionRepoImpl implements TransactonRepo {
 
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
+                    String statusStr = rs.getString("status");
                     return new Transaction(
                         rs.getInt("id"),
                         rs.getDouble("amount"),
-                        rs.getString("type"),
+                        TransactionType.valueOf(rs.getString("type").toUpperCase()),
                         rs.getInt("sender"),
-                        rs.getInt("reciver")
+                        rs.getInt("reciver"),
+                        statusStr != null ? TransactionStatus.valueOf(statusStr.toUpperCase()) : null
                     );
                 }
             }
@@ -110,25 +116,29 @@ public class TransactionRepoImpl implements TransactonRepo {
                 throw new IllegalArgumentException("Unsupported Transaction search index: " + fieldIndex);
         }
 
-        String sql = "SELECT id, amount, type, sender, reciver FROM transactions WHERE " + column + " = ?";
+        String sql = "SELECT id, amount, type, sender, reciver, status FROM transactions WHERE " + column + " = ?";
 
         try (Connection conn = DatabaseRun.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             if (fieldIndex >= 0 && fieldIndex <= 2) {
                 pstmt.setInt(1, Integer.parseInt(value.toString().trim()));
+            } else if (value instanceof TransactionType) {
+                pstmt.setString(1, ((TransactionType) value).name());
             } else {
-                pstmt.setString(1, value.toString().trim());
+                pstmt.setString(1, value.toString().trim().toUpperCase());
             }
 
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
+                    String statusStr = rs.getString("status");
                     return new Transaction(
                         rs.getInt("id"),
                         rs.getDouble("amount"),
-                        rs.getString("type"),
+                        TransactionType.valueOf(rs.getString("type").toUpperCase()),
                         rs.getInt("sender"),
-                        rs.getInt("reciver")
+                        rs.getInt("reciver"),
+                        statusStr != null ? TransactionStatus.valueOf(statusStr.toUpperCase()) : null
                     );
                 }
             }
@@ -160,6 +170,9 @@ public class TransactionRepoImpl implements TransactonRepo {
             case 3:
                 column = "reciver";
                 break;
+            case 4:
+                column = "status";
+                break;
             default:
                 throw new IllegalArgumentException("Unsupported Transaction update index: " + fieldIndex);
         }
@@ -176,8 +189,10 @@ public class TransactionRepoImpl implements TransactonRepo {
                 pstmt.setDouble(1, amount);
             } else if (fieldIndex == 2 || fieldIndex == 3) {
                 pstmt.setInt(1, Integer.parseInt(newValue.toString().trim()));
+            } else if (newValue instanceof Enum<?>) {
+                pstmt.setString(1, ((Enum<?>) newValue).name());
             } else {
-                pstmt.setString(1, newValue.toString().trim());
+                pstmt.setString(1, newValue.toString().trim().toUpperCase());
             }
 
             pstmt.setInt(2, id);

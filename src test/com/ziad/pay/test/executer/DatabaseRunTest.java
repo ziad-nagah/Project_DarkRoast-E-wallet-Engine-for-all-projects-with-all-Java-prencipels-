@@ -24,6 +24,8 @@ import com.ziad.pay.DAOs.request.NotificationRequestDAO;
 import com.ziad.pay.DAOs.request.TransactionRequestDAO;
 import com.ziad.pay.DAOs.request.UserRequestDAO;
 import com.ziad.pay.DAOs.request.WalletRequestDAO;
+import com.ziad.pay.enums.TransactionStatus;
+import com.ziad.pay.enums.TransactionType;
 import com.ziad.pay.model.Notification;
 import com.ziad.pay.model.Transaction;
 import com.ziad.pay.model.User;
@@ -203,17 +205,17 @@ public class DatabaseRunTest {
         userRepo.insertUser(new UserRequestDAO("Sender", "01000000021", "pw1"));
         userRepo.insertUser(new UserRequestDAO("Receiver", "01000000022", "pw2"));
 
-        transactionRepo.insertTransaction(new TransactionRequestDAO(150.0, "SEND", 1, 2, "COMPLETED"));
+        transactionRepo.insertTransaction(new TransactionRequestDAO(150.0, TransactionType.SEND, 1, 2, TransactionStatus.COMPLETED));
 
         try (Connection conn = DatabaseRun.getConnection();
              PreparedStatement ps = conn.prepareStatement("SELECT amount, type, sender, reciver, status FROM transactions WHERE id = 1");
              ResultSet rs = ps.executeQuery()) {
             assertTrue(rs.next());
             assertEquals(150.0, rs.getDouble("amount"), 0.001);
-            assertEquals("SEND", rs.getString("type"));
+            assertEquals(TransactionType.SEND, TransactionType.valueOf(rs.getString("type")));
             assertEquals(1, rs.getInt("sender"));
             assertEquals(2, rs.getInt("reciver"));
-            assertEquals("COMPLETED", rs.getString("status"));
+            assertEquals(TransactionStatus.COMPLETED, TransactionStatus.valueOf(rs.getString("status")));
         }
     }
 
@@ -222,7 +224,7 @@ public class DatabaseRunTest {
     void getTransactionById_returnsTransactionOrNull() {
         userRepo.insertUser(new UserRequestDAO("Sender", "01000000021", "pw1"));
         userRepo.insertUser(new UserRequestDAO("Receiver", "01000000022", "pw2"));
-        transactionRepo.insertTransaction(new TransactionRequestDAO(75.0, "SEND", 1, 2, "COMPLETED"));
+        transactionRepo.insertTransaction(new TransactionRequestDAO(75.0, TransactionType.SEND, 1, 2, TransactionStatus.COMPLETED));
 
         Transaction found = transactionRepo.getTransactionById(1);
         assertNotNull(found);
@@ -235,12 +237,12 @@ public class DatabaseRunTest {
     void transactionfindBy_supportsIndicesAndThrowsOnInvalidIndex() {
         userRepo.insertUser(new UserRequestDAO("Sender", "01000000021", "pw1"));
         userRepo.insertUser(new UserRequestDAO("Receiver", "01000000022", "pw2"));
-        transactionRepo.insertTransaction(new TransactionRequestDAO(200.0, "SEND", 1, 2, "COMPLETED"));
+        transactionRepo.insertTransaction(new TransactionRequestDAO(200.0, TransactionType.SEND, 1, 2, TransactionStatus.COMPLETED));
 
         assertNotNull(transactionRepo.transactionfindBy(0, 1));
         assertNotNull(transactionRepo.transactionfindBy(1, 1));
         assertNotNull(transactionRepo.transactionfindBy(2, 2));
-        assertNotNull(transactionRepo.transactionfindBy(3, "SEND"));
+        assertNotNull(transactionRepo.transactionfindBy(3, TransactionType.SEND));
         assertNull(transactionRepo.transactionfindBy(3, null));
         assertThrows(IllegalArgumentException.class, () -> transactionRepo.transactionfindBy(99, 1));
     }
@@ -250,15 +252,32 @@ public class DatabaseRunTest {
     void transactionUpdateBy_updatesFieldsAndHandlesEdgeCases() {
         userRepo.insertUser(new UserRequestDAO("Sender", "01000000021", "pw1"));
         userRepo.insertUser(new UserRequestDAO("Receiver", "01000000022", "pw2"));
-        transactionRepo.insertTransaction(new TransactionRequestDAO(100.0, "SEND", 1, 2, "COMPLETED"));
+        transactionRepo.insertTransaction(new TransactionRequestDAO(100.0, TransactionType.SEND, 1, 2, TransactionStatus.COMPLETED));
 
         assertTrue(transactionRepo.transactionUpdateBy(1, 0, 300.0));
-        assertTrue(transactionRepo.transactionUpdateBy(1, 1, "REFUND"));
+        assertTrue(transactionRepo.transactionUpdateBy(1, 1, TransactionType.REFUNDED));
         assertEquals(300.0, transactionRepo.getTransactionById(1).getAmount(), 0.001);
+        assertEquals(TransactionType.REFUNDED, transactionRepo.getTransactionById(1).getType());
 
         assertFalse(transactionRepo.transactionUpdateBy(999, 0, 10.0));
         assertFalse(transactionRepo.transactionUpdateBy(1, 0, "invalid"));
         assertThrows(IllegalArgumentException.class, () -> transactionRepo.transactionUpdateBy(1, 99, "x"));
+    }
+
+    @Test
+    @DisplayName("transactions CHECK constraints reject invalid type or status in SQLite")
+    void transactions_checkConstraints_rejectInvalidEnumValues() throws SQLException {
+        userRepo.insertUser(new UserRequestDAO("Sender", "01000000021", "pw1"));
+        userRepo.insertUser(new UserRequestDAO("Receiver", "01000000022", "pw2"));
+
+        try (Connection conn = DatabaseRun.getConnection();
+             PreparedStatement badType = conn.prepareStatement(
+                     "INSERT INTO transactions(amount, type, sender, reciver, status) VALUES(10.0, 'INVALID_TYPE', 1, 2, 'COMPLETED')");
+             PreparedStatement badStatus = conn.prepareStatement(
+                     "INSERT INTO transactions(amount, type, sender, reciver, status) VALUES(10.0, 'SEND', 1, 2, 'INVALID_STATUS')")) {
+            assertThrows(SQLException.class, badType::executeUpdate);
+            assertThrows(SQLException.class, badStatus::executeUpdate);
+        }
     }
 
     //----------notification ops--------

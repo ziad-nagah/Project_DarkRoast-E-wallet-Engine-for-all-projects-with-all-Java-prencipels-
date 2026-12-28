@@ -1,16 +1,19 @@
 package com.ziad.pay.DAOs.request;
 
+import com.ziad.pay.enums.TransactionStatus;
+import com.ziad.pay.enums.TransactionType;
+
 public class TransactionRequestDAO {
     private double amount;
-    private String type;
+    private TransactionType type;
     private int sender;
     private int reciver;
-    private String status;
+    private TransactionStatus status;
 
     public TransactionRequestDAO() {
     }
 
-    public TransactionRequestDAO(double amount, String type, int sender, int reciver, String status) {
+    public TransactionRequestDAO(double amount, TransactionType type, int sender, int reciver, TransactionStatus status) {
         this.amount = amount;
         this.type = type;
         this.sender = sender;
@@ -26,11 +29,11 @@ public class TransactionRequestDAO {
         this.amount = amount;
     }
 
-    public String getType() {
+    public TransactionType getType() {
         return type;
     }
 
-    public void setType(String type) {
+    public void setType(TransactionType type) {
         this.type = type;
     }
 
@@ -50,11 +53,11 @@ public class TransactionRequestDAO {
         this.reciver = reciver;
     }
 
-    public String getStatus() {
+    public TransactionStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(TransactionStatus status) {
         this.status = status;
     }
 }

@@ -41,10 +41,10 @@ import java.sql.Statement;
 		            CREATE TABLE IF NOT EXISTS transactions (
 		                id INTEGER PRIMARY KEY AUTOINCREMENT,
 		                amount DOUBLE,
-		                type TEXT NOT NULL,
+		                type TEXT NOT NULL CHECK (type IN ('DEPOSIT', 'WITHDRAW', 'TRANSFER', 'RECIEVE', 'SEND', 'REFUND_REQUEST', 'REFUNDED')),
 		                sender INTEGER NOT NULL,
 		                reciver INTEGER NOT NULL,
-		                status TEXT,
+		                status TEXT CHECK (status IN ('PENDING', 'COMPLETED', 'FAILED', 'REVERSED', 'REFUSED')),
 		                FOREIGN KEY (sender) REFERENCES users(id),
 		                FOREIGN KEY (reciver) REFERENCES users(id)
 		            );

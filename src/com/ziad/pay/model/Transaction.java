@@ -1,31 +1,29 @@
 package com.ziad.pay.model;
 
+import com.ziad.pay.enums.TransactionStatus;
+import com.ziad.pay.enums.TransactionType;
+
 public class Transaction {
     private int id;
     private double amount;
-    private String type;
+    private TransactionType type;
     private int sender;
     private int reciver;
-    private String status;
+    private TransactionStatus status;
 
     public Transaction() {
     }
 
-    public Transaction(double amount, String type, int sender, int reciver) {
-        this.amount = amount;
-        this.type = type;
-        this.sender = sender;
-        this.reciver = reciver;
-    }
-
-    public Transaction(int id, double amount, String type, int sender, int reciver) {
+    public Transaction(int id,double amount, TransactionType type, int sender, int reciver,TransactionStatus status) {
         this.id = id;
-        this.amount = amount;
+    	this.amount = amount;
         this.type = type;
         this.sender = sender;
         this.reciver = reciver;
+        this.status = status ;
     }
 
+ 
     public int getId() {
         return id;
     }
@@ -42,11 +40,11 @@ public class Transaction {
         this.amount = amount;
     }
 
-    public String getType() {
+    public TransactionType getType() {
         return type;
     }
 
-    public void setType(String type) {
+    public void setType(TransactionType type) {
         this.type = type;
     }
 
@@ -66,11 +64,11 @@ public class Transaction {
         this.reciver = reciver;
     }
 
-    public String getStatus() {
+    public TransactionStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(TransactionStatus status) {
         this.status = status;
     }
 

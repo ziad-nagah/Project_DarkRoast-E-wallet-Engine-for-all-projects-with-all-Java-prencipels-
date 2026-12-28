@@ -22,6 +22,8 @@ import com.ziad.pay.DAOs.WalletDAO;
 import com.ziad.pay.DAOs.request.TransactionRequestDAO;
 import com.ziad.pay.DAOs.request.UserRequestDAO;
 import com.ziad.pay.DAOs.request.WalletRequestDAO;
+import com.ziad.pay.enums.TransactionStatus;
+import com.ziad.pay.enums.TransactionType;
 import com.ziad.pay.mappers.impl.TransactionMapperImpl;
 import com.ziad.pay.repository.DatabaseRun;
 import com.ziad.pay.repository.TransactonRepo;
@@ -86,10 +88,10 @@ class TransactionServicesTest {
              ResultSet rs = ps.executeQuery()) {
             assertTrue(rs.next());
             assertEquals(150.0, rs.getDouble("amount"), 0.001);
-            assertEquals("SEND", rs.getString("type"));
+            assertEquals(TransactionType.SEND, TransactionType.valueOf(rs.getString("type")));
             assertEquals(1, rs.getInt("sender"));
             assertEquals(2, rs.getInt("reciver"));
-            assertEquals("COMPLETED", rs.getString("status"));
+            assertEquals(TransactionStatus.COMPLETED, TransactionStatus.valueOf(rs.getString("status")));
         }
     }
 
@@ -110,10 +112,27 @@ class TransactionServicesTest {
     }
 
     @Test
+    @DisplayName("requestRefund: records REFUND_REQUEST and PENDING when transaction is COMPLETED")
+    void requestRefund_completed_succeeds() throws SQLException {
+        transactionRepo.insertTransaction(new TransactionRequestDAO(50.0, TransactionType.SEND, 1, 2, TransactionStatus.COMPLETED));
+        TransactionDAO original = new TransactionDAO(1, 50.0, TransactionType.SEND, 1, 2, TransactionStatus.COMPLETED);
+
+        assertTrue(transactionServices.requestRefund(original));
+
+        try (Connection conn = DatabaseRun.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT type, status FROM transactions WHERE id = 2");
+             ResultSet rs = ps.executeQuery()) {
+            assertTrue(rs.next());
+            assertEquals(TransactionType.REFUND_REQUEST, TransactionType.valueOf(rs.getString("type")));
+            assertEquals(TransactionStatus.PENDING, TransactionStatus.valueOf(rs.getString("status")));
+        }
+    }
+
+    @Test
     @DisplayName("requestRefund: throws IllegalStateException when DB transaction status is not COMPLETED")
     void requestRefund_notCompleted_throwsIllegalStateException() {
-        transactionRepo.insertTransaction(new TransactionRequestDAO(50.0, "SEND", 1, 2, "COMPLETED"));
-        TransactionDAO original = new TransactionDAO(1, 50.0, "SEND", 1, 2, "COMPLETED");
+        transactionRepo.insertTransaction(new TransactionRequestDAO(50.0, TransactionType.SEND, 1, 2, TransactionStatus.PENDING));
+        TransactionDAO original = new TransactionDAO(1, 50.0, TransactionType.SEND, 1, 2, TransactionStatus.PENDING);
 
         assertThrows(IllegalStateException.class, () -> transactionServices.requestRefund(original));
     }
@@ -121,7 +140,7 @@ class TransactionServicesTest {
     @Test
     @DisplayName("acceptRefund: throws IllegalArgumentException when wallets are null")
     void acceptRefund_nullWallets_throwsIllegalArgumentException() {
-        TransactionDAO txDao = new TransactionDAO(1, 50.0, "SEND", 1, 2, "REFUND_REQUESTED");
+        TransactionDAO txDao = new TransactionDAO(1, 50.0, TransactionType.SEND, 1, 2, TransactionStatus.PENDING);
         assertThrows(IllegalArgumentException.class, () -> new TransactionServicesImpl(null, toWallet).acceptRefund(true, txDao));
         assertThrows(IllegalArgumentException.class, () -> new TransactionServicesImpl(fromWallet, null).acceptRefund(true, txDao));
     }
@@ -129,8 +148,8 @@ class TransactionServicesTest {
     @Test
     @DisplayName("acceptRefund: choice=false records REFUSED transaction and returns false")
     void acceptRefund_refused_returnsFalseAndInsertsTransaction() throws SQLException {
-        transactionRepo.insertTransaction(new TransactionRequestDAO(50.0, "SEND", 1, 2, "COMPLETED"));
-        TransactionDAO txDao = new TransactionDAO(1, 50.0, "SEND", 1, 2, "REFUND_REQUESTED");
+        transactionRepo.insertTransaction(new TransactionRequestDAO(50.0, TransactionType.SEND, 1, 2, TransactionStatus.COMPLETED));
+        TransactionDAO txDao = new TransactionDAO(1, 50.0, TransactionType.SEND, 1, 2, TransactionStatus.PENDING);
 
         assertFalse(transactionServices.acceptRefund(false, txDao));
 
@@ -143,10 +162,10 @@ class TransactionServicesTest {
     }
 
     @Test
-    @DisplayName("acceptRefund: choice=true throws IllegalStateException when DB transaction is not REFUND_REQUESTED")
+    @DisplayName("acceptRefund: choice=true throws IllegalStateException when DB transaction is not REFUND_REQUEST")
     void acceptRefund_notRefundRequested_throwsIllegalStateException() {
-        transactionRepo.insertTransaction(new TransactionRequestDAO(50.0, "SEND", 1, 2, "COMPLETED"));
-        TransactionDAO txDao = new TransactionDAO(1, 50.0, "SEND", 1, 2, "COMPLETED");
+        transactionRepo.insertTransaction(new TransactionRequestDAO(50.0, TransactionType.SEND, 1, 2, TransactionStatus.COMPLETED));
+        TransactionDAO txDao = new TransactionDAO(1, 50.0, TransactionType.SEND, 1, 2, TransactionStatus.COMPLETED);
 
         assertThrows(IllegalStateException.class, () -> transactionServices.acceptRefund(true, txDao));
     }

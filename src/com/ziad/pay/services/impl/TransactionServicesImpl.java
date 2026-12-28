@@ -3,6 +3,8 @@
 import com.ziad.pay.DAOs.TransactionDAO;
 import com.ziad.pay.DAOs.WalletDAO;
 import com.ziad.pay.DAOs.request.TransactionRequestDAO;
+import com.ziad.pay.enums.TransactionStatus;
+import com.ziad.pay.enums.TransactionType;
 import com.ziad.pay.mappers.TransactionMapper;
 import com.ziad.pay.repository.TransactonRepo;
 import com.ziad.pay.repository.WalletRepo;
@@ -47,11 +49,11 @@ import com.ziad.pay.services.TransactionServices;
 	        tx.setAmount(amount);
 	        tx.setSender(fromWallet.getId());
 	        tx.setReciver(toWallet.getId());
-	        tx.setType("SEND");
-	        tx.setStatus("COMPLETED");
+	        tx.setType(TransactionType.SEND);
+	        tx.setStatus(TransactionStatus.COMPLETED);
 
 	        
-	        if(tx.getStatus().equals("COMPLETED")) {
+	        if(tx.getStatus().equals(TransactionStatus.COMPLETED)) {
 	        	walletRepo.walletupdateBy(tx.getSender(), 2, fromWallet.getBalance());
 	        	walletRepo.walletupdateBy(tx.getSender(), 2, toWallet.getBalance());
 	        	transactionRepo.insertTransaction(tx);
@@ -66,12 +68,12 @@ import com.ziad.pay.services.TransactionServices;
 	        if (originalTransaction == null) {
 	            throw new IllegalArgumentException("Original transaction not found " );
 	        }
-	        if (!"COMPLETED".equals(originalTransaction.getStatus())) {
+	        if (!TransactionStatus.COMPLETED.equals(originalTransaction.getStatus())) {
 	            throw new IllegalStateException("Refund can only be requested for a COMPLETED transaction.");
 	        }
 
-	        originalTransaction.setType("REFUND_REQUESTED");
-	        originalTransaction.setStatus("PENDING");
+	        originalTransaction.setType(TransactionType.REFUND_REQUEST);
+	        originalTransaction.setStatus(TransactionStatus.PENDING);
 	        transactionRepo.insertTransaction(originalTransaction);
 	        return true;
 	    }
@@ -89,12 +91,12 @@ import com.ziad.pay.services.TransactionServices;
 	            throw new IllegalArgumentException("Transaction not found");
 	        }
 	        if(!choice) {
-	        	tx.setStatus("REFUSED");
+	        	tx.setStatus(TransactionStatus.REFUSED);
 	    		transactionRepo.insertTransaction(tx);
 	    		return false;
 	    		}
 	       
-	        if (!"REFUND_REQUESTED".equals(tx.getStatus())) {
+	        if (!TransactionType.REFUND_REQUEST.equals(tx.getType())) {
 	            throw new IllegalStateException("Transaction is not in REFUND_REQUESTED state.");
 	        }
             
@@ -103,7 +105,7 @@ import com.ziad.pay.services.TransactionServices;
 
 	        fromWallet.setBalance(toWallet.getBalance() - refundAmount);
 	        toWallet.setBalance(fromWallet.getBalance() + refundAmount);
-	        tx.setStatus("REFUNDED");
+	        tx.setStatus(TransactionStatus.COMPLETED);
 	        walletRepo.walletupdateBy(tx.getSender(), 2, fromWallet.getBalance());
         	walletRepo.walletupdateBy(tx.getSender(), 2, toWallet.getBalance());
         	transactionRepo.insertTransaction(tx);
